@@ -1,34 +1,38 @@
-"""デモ環境で日付が変わったら、最初のアクセスでデモデータを作り直す。
+"""画面の HTML に、デモプレイの説明ガイドと自動操作のスクリプトを差し込む。
 
-settings.MIDDLEWARE の先頭（SessionMiddleware より前）に置く。作り直すとセッションも消えるため、
-セッションを読む前に行う。DEMO_MODE=False の環境では何もしない。
+既存のテンプレートを変更せずに済むよう、応答を作った後で追加する。
 """
 
-import logging
-
 from django.conf import settings
-from django.utils import timezone
+from django.templatetags.static import static
+from django.utils.html import format_html, json_script
 
-from .seed import reset_if_new_day
-
-logger = logging.getLogger(__name__)
+from .data import scenario_config
 
 
-class DemoDailyResetMiddleware:
+class DemoPlayMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
-        # このプロセスで確認済みの日付。確認はプロセスごとに1日1回だけ行う。
-        self.checked_on = None
 
     def __call__(self, request):
-        if getattr(settings, "DEMO_MODE", False) and getattr(settings, "DEMO_DAILY_RESET", False):
-            today = timezone.localdate()
-            if self.checked_on != today:
-                # 失敗しても、毎回のアクセスで重い作り直しを繰り返さないよう、先に確認済みにする。
-                # 失敗した場合は、画面の「デモデータを初期化」か seed_demo コマンドで作り直せる。
-                self.checked_on = today
-                try:
-                    reset_if_new_day()
-                except Exception:
-                    logger.exception("デモデータを作り直せませんでした。")
-        return self.get_response(request)
+        response = self.get_response(request)
+        if (
+            not getattr(settings, "DEMO_MODE", False)
+            or response.streaming
+            or response.has_header("Content-Disposition")
+            or not response.get("Content-Type", "").startswith("text/html")
+        ):
+            return response
+
+        tags = format_html(
+            '<link rel="stylesheet" href="{}">{}<script src="{}" defer></script>',
+            static("demo/demo.css"),
+            json_script(scenario_config(), "demo-config"),
+            static("demo/demo.js"),
+        )
+        response.content = response.content.replace(
+            b"</head>", tags.encode(response.charset) + b"</head>", 1,
+        )
+        if response.has_header("Content-Length"):
+            response["Content-Length"] = str(len(response.content))
+        return response

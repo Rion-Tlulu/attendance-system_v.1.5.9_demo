@@ -47,6 +47,8 @@ class InitialSetupProcedureTests(TestCase):
         })
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "management/employee_created.html")
+        # no-referrer だと、この画面からの送信（ログアウトなど）が CSRF 確認で拒否される。
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
         return response.context["employee"]
 
     def grant_admin(self, employee):

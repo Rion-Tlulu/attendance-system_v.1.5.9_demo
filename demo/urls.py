@@ -1,11 +1,12 @@
+"""デモ用の URL 設定。通常の URL に、デモデータの初期化を追加する。"""
+
 from django.urls import path
+
+from config.urls import urlpatterns as app_urlpatterns
 
 from . import views
 
-app_name = "demo"
-
 urlpatterns = [
-    path("", views.guide, name="guide"),
-    path("login/", views.role_login, name="login"),
-    path("reset/", views.reset, name="reset"),
+    path("demo/reset/", views.reset, name="demo_reset"),
+    *app_urlpatterns,
 ]
