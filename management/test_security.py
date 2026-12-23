@@ -135,6 +135,12 @@ class ManagementSecurityTests(TestCase):
         self.assertEqual(self.client.post(self.reset_url, data).status_code, 400)
         self.assert_no_reset(self.employee.password)
 
+    def test_reissued_password_page_allows_same_origin_posts(self):
+        response = self.client.post(self.reset_url, self.confirmation())
+        self.assertTemplateUsed(response, "management/employee_created.html")
+        # no-referrer だと、この画面からの送信（ログアウトなど）が CSRF 確認で拒否される。
+        self.assertEqual(response["Referrer-Policy"], "same-origin")
+
     def test_reset_without_csrf_has_no_effect(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.manager)
