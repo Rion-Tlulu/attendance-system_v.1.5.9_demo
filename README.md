@@ -4,7 +4,7 @@
 ![Python 3.14.11](https://img.shields.io/badge/Python-3.14.11-3776AB?logo=python&logoColor=white)
 ![Django 5.2.20 LTS](https://img.shields.io/badge/Django-5.2.20_LTS-092E20?logo=django)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite)
-![自動テスト（2026年12月22日）](https://img.shields.io/badge/自動テスト-542件合格-success)
+![自動テスト（2026年12月23日）](https://img.shields.io/badge/自動テスト-555件合格-success)
 
 **出勤・退勤・休憩開始・休憩終了の打刻から、修正申請の承認、月次確定、CSV出力までを扱うWebアプリです。**
 
@@ -78,7 +78,7 @@ KING OF TIME、ジョブカン勤怠管理、freee人事労務を調査し、社
 
 ## テストと品質管理
 
-**v1.5.9の自動テストは542件すべて合格しました**（2026年12月22日、Python 3.14.11）。
+**v1.5.9の自動テストは555件すべて合格しました**（2026年12月23日、Python 3.14.11）。
 
 - 打刻の二重送信、権限取消後のアクセス、月次確定の解除後のCSV取得などを検証しました。
 - ローカル環境の `manage.py check` と `pip check` は指摘なし。モデルの変更に伴う新規マイグレーションも不要でした。
@@ -98,6 +98,27 @@ python manage.py runserver 127.0.0.1:8000
 [ログイン画面](http://127.0.0.1:8000/accounts/login/)を開きます。「ログイン情報を保存する」を選ぶと、ログアウト後も同じブラウザーで保存から30日間は自動入力されます。共用PCではオフにしてください。
 
 [セキュリティ確認報告書](docs/security-review-v159.md)
+
+## デモプレイ（自動操作での紹介）
+
+主な機能を10項目で自動再生します。画面右下の説明ガイドに、今行っている操作を表示します。
+
+```bash
+source .venv/Scripts/activate
+python manage.py demoplay --settings=config.settings_demo
+```
+
+[http://localhost:8001/](http://localhost:8001/) を開き、速さ（ゆっくり・普通・はやい）を選んで「デモプレイ開始」を押します。停止は Ctrl+C です。
+
+| 部 | 紹介する内容 |
+| --- | --- |
+| 第1部 一般社員 | ①ログイン ②出勤 ③休憩開始・休憩終了 ④退勤（②〜④は打刻後の自動ログアウト） ⑤自分の勤怠 |
+| 第2部 業務管理者 | ⑥勤怠一覧と未完了の確認 ⑦月次確定とCSV出力 ⑧社員登録（社員番号の自動採番） |
+| 第3部 往復 | ⑨打刻忘れの修正申請と承認 ⑩承認結果の通知と勤怠への反映 |
+
+- デモは専用のDB（`.local/demo/`）で架空のデータを使い、`db.sqlite3` は変更しません。開始のたびに初期状態へ戻します。
+- 紹介の順番と説明文は [demo.js](demo/static/demo/demo.js) の `buildScenario()` で変更できます。
+- ローカルでの紹介専用です。`config.settings_demo` は公開環境で使わないでください。
 
 ## 今後の開発予定
 
