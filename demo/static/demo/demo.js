@@ -134,8 +134,8 @@
       side("勤怠一覧", "^/management/attendance/$"),
       say("前月を締める", "給与計算の前に、前月の勤怠を確定します。対象月を前月にして検索します。", "#a01-month"),
       ...monthSearch(config.previousMonth),
-      say("社員の月次詳細を開く", `${finalize.name}さんの「詳細」を開きます。`, `a.table-link[aria-label*="${finalize.number}"]`),
-      click(`a.table-link[aria-label*="${finalize.number}"]`, { path: "^/management/employees/\\d+/months/" }),
+      say("社員の月次詳細を開く", `${finalize.name}さんの「詳細」を開きます。`, `a[aria-label*="（${finalize.number}）の月次詳細"]`),
+      click(`a[aria-label*="（${finalize.number}）の月次詳細"]`, { path: "^/management/employees/\\d+/months/" }),
       say("確定前の確認", "未完了の勤務、審査中の申請、データの整合性を自動で検査します。", ".check-strip"),
       say("照合を確認する", "休暇などの管理資料と照らし合わせたら、チェックを入れます。", "input[name=checked_no_record]"),
       click("input[name=checked_no_record]", null),
@@ -162,7 +162,7 @@
       say("初期パスワードの発行", "初期パスワードは自動で作られ、この画面で一度だけ表示します。本人は初回ログインで変更します。", "#issued-password"),
       say("社員管理へ戻る", "登録した社員が一覧に追加されます。", 'a.btn[href$="/management/employees/"]'),
       click('a.btn[href$="/management/employees/"]', { path: "^/management/employees/$" }),
-      say("登録を確認", "新しい社員が一覧に追加されました。", ".data-table tbody tr", { text: newHire.lastName }),
+      say("登録を確認", "新しい社員が一覧に追加されました。", ".data-table tbody tr, .mobile-cards article", { text: newHire.lastName }),
       ...logout("ログアウトする", "第2部の業務管理者の紹介はここまでです。次は、社員と業務管理者の往復です。"),
     ]);
 
@@ -173,8 +173,8 @@
       ...(missingDay.month !== config.currentMonth
         ? [click(`.month-nav a[href*="month=${missingDay.month}"]`, { search: `month=${missingDay.month}` })]
         : []),
-      say(title, text, `a.table-link[href="${missingDay.path}"]`),
-      click(`a.table-link[href="${missingDay.path}"]`, { path: `^${missingDay.path}$` }),
+      say(title, text, `a[href="${missingDay.path}"]`),
+      click(`a[href="${missingDay.path}"]`, { path: `^${missingDay.path}$` }),
     ];
 
     item(2, "打刻忘れの修正申請 → 承認", [
@@ -427,7 +427,22 @@
      操作の実行
   ================================================== */
 
-  // 対象を画面の中央付近に出し、説明ガイドと重なる場合はガイドを左へ寄せる。
+  // app.css と同じ幅を境に、左メニューが隠れる狭い画面とみなす。
+  const narrow = window.matchMedia("(max-width: 860px)");
+
+  // 狭い画面では左メニューが隠れているため、メニュー内を指す場面だけ開く。
+  async function syncMenu(step, id) {
+    const side = document.getElementById("app-side");
+    const toggle = document.querySelector(".app-menu-toggle");
+    if (!side || !toggle || !narrow.matches) return;
+    const needed = step.target.startsWith(".side-navigation");
+    if (needed === side.classList.contains("is-open")) return;
+    if (needed) toggle.click();
+    else side.querySelector("[data-side-close]").click();
+    await sleep(400, id);
+  }
+
+  // 対象を画面の中央付近に出し、説明ガイドと重なる場合はガイドをよける（狭い画面は上、広い画面は左）。
   async function reveal(node, id) {
     const smooth = state.speed !== "fast";
     const tall = node.getBoundingClientRect().height > window.innerHeight * 0.6;
@@ -436,12 +451,16 @@
     node.scrollIntoView({ block: tall ? "start" : "center", inline: "nearest", behavior: smooth ? "smooth" : "auto" });
     await sleep(smooth ? 450 : 100, id);
 
-    ui.panel.classList.remove("demo-panel--left");
+    ui.panel.classList.remove("demo-panel--left", "demo-panel--top");
     const target = node.getBoundingClientRect();
     const panel = ui.panel.getBoundingClientRect();
     const overlaps = target.right > panel.left && target.left < panel.right
       && target.bottom > panel.top && target.top < panel.bottom;
-    if (overlaps && target.left + target.width / 2 > window.innerWidth / 2) {
+    if (!overlaps) return;
+    if (narrow.matches) {
+      // 上へ移すと対象の先頭が隠れる場合は、下のままにする。
+      if (target.top > window.innerHeight * 0.4) ui.panel.classList.add("demo-panel--top");
+    } else if (target.left + target.width / 2 > window.innerWidth / 2) {
       ui.panel.classList.add("demo-panel--left");
     }
   }
@@ -474,9 +493,14 @@
     node.dispatchEvent(new Event(type, { bubbles: true }));
   }
 
+  // タッチ操作の端末では、画面キーボードが開かないようにフォーカスしない。
+  function focusField(node) {
+    if (!window.matchMedia("(pointer: coarse)").matches) node.focus({ preventScroll: true });
+  }
+
   async function perform(step, node, id) {
     if (step.action === "type") {
-      node.focus({ preventScroll: true });
+      focusField(node);
       node.value = "";
       for (const char of step.value) {
         node.value += char;
@@ -485,7 +509,7 @@
       }
       emit(node, "change");
     } else if (step.action === "set") {
-      node.focus({ preventScroll: true });
+      focusField(node);
       node.value = step.value;
       emit(node, "input");
       emit(node, "change");
@@ -515,6 +539,7 @@
         save();
       }
       render();
+      await syncMenu(step, id);
       const node = await waitFor(() => find(step), id, step.target);
       await reveal(node, id);
       highlighted = node;

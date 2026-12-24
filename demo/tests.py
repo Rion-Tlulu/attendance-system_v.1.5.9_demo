@@ -1,10 +1,16 @@
 """デモプレイのデータ準備と画面への組み込みの確認。"""
 
 from datetime import date
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connection
 from django.test import TransactionTestCase, modify_settings, override_settings
 from django.utils import timezone
@@ -81,6 +87,44 @@ class DemoPlayTests(TransactionTestCase):
         self.assertContains(self.client.get("/accounts/login/"), "demo/demo.js")
         with override_settings(DEMO_MODE=False):
             self.assertNotContains(self.client.get("/accounts/login/"), "demo/demo.js")
+
+    def run_demoplay(self, *args, address="192.168.0.10"):
+        """サーバーは起動せず、runserver に渡す内容と起動時の設定を返す。"""
+        command = "demo.management.commands.demoplay"
+        started = {}
+
+        def fake(name, *call_args, **kwargs):
+            if name == "runserver":
+                started.update(
+                    address=call_args[0], options=kwargs,
+                    debug=settings.DEBUG, hosts=list(settings.ALLOWED_HOSTS),
+                )
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        with override_settings(DEBUG=True, ALLOWED_HOSTS=["localhost"], DEMO_DIRECTORY=Path(directory.name)), \
+                patch(f"{command}.call_command", fake), \
+                patch(f"{command}.reset_demo_data"), \
+                patch(f"{command}.lan_address", return_value=address):
+            call_command("demoplay", *args, stdout=StringIO())
+        return started
+
+    def test_server_is_local_only_by_default(self):
+        started = self.run_demoplay()
+        self.assertEqual(started["address"], "127.0.0.1:8001")
+        self.assertEqual(started["hosts"], ["localhost"])
+
+    def test_lan_option_opens_to_the_network_without_debug(self):
+        started = self.run_demoplay("--lan")
+        self.assertEqual(started["address"], "0.0.0.0:8001")
+        self.assertEqual(started["hosts"], ["localhost", "192.168.0.10"])
+        self.assertIs(started["debug"], False)
+        self.assertIs(started["options"]["insecure_serving"], True)
+
+    def test_lan_option_is_refused_without_private_network(self):
+        for address in (None, "127.0.0.1", "8.8.8.8"):
+            with self.subTest(address=address), self.assertRaises(CommandError):
+                self.run_demoplay("--lan", address=address)
 
     def test_scenario_uses_previous_workday(self):
         config = scenario_config(date(2027, 3, 1))  # 月曜日

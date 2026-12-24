@@ -4,7 +4,7 @@
 ![Python 3.14.11](https://img.shields.io/badge/Python-3.14.11-3776AB?logo=python&logoColor=white)
 ![Django 5.2.20 LTS](https://img.shields.io/badge/Django-5.2.20_LTS-092E20?logo=django)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite)
-![自動テスト（2026年12月23日）](https://img.shields.io/badge/自動テスト-555件合格-success)
+![自動テスト（2026年12月24日）](https://img.shields.io/badge/自動テスト-558件合格-success)
 
 **出勤・退勤・休憩開始・休憩終了の打刻から、修正申請の承認、月次確定、CSV出力までを扱うWebアプリです。**
 
@@ -80,7 +80,7 @@ KING OF TIME、ジョブカン勤怠管理、freee人事労務を調査し、社
 
 ## テストと品質管理
 
-**v1.5.9の自動テストは555件すべて合格しました**（2026年12月23日、Python 3.14.11）。
+**v1.5.9の自動テストは558件すべて合格しました**（2026年12月24日、Python 3.14.11）。
 
 - 打刻の二重送信、権限取消後のアクセス、月次確定の解除後のCSV取得などを検証しました。
 - ローカル環境の `manage.py check` と `pip check` は指摘なし。モデルの変更に伴う新規マイグレーションも不要でした。
@@ -120,7 +120,19 @@ python manage.py demoplay --settings=config.settings_demo
 
 - デモは専用のDB（`.local/demo/`）で架空のデータを使い、`db.sqlite3` は変更しません。開始のたびに初期状態へ戻します。
 - 紹介の順番と説明文は [demo.js](demo/static/demo/demo.js) の `buildScenario()` で変更できます。
-- ローカルでの紹介専用です。`config.settings_demo` は公開環境で使わないでください。
+- 手元や同じネットワーク内での紹介専用です。`config.settings_demo` はインターネットに公開する環境で使わないでください。
+
+### スマートフォンや他のPCから開く
+
+`--lan` を付けて起動し、表示される `http://（このPCのIPアドレス）:8001/` を同じネットワークの端末で開きます。
+
+```bash
+python manage.py demoplay --lan --settings=config.settings_demo
+```
+
+- 同じネットワークの人はだれでも開けて、デモ用のアカウントでログインできます。紹介が終わったら停止してください。
+- デモ用のデータは全端末で共通です。ある端末で「デモプレイ開始」を押すと、ほかの端末の操作は中断されます。1台ずつ使ってください。
+- 開けない場合は、Windows ファイアウォールで Python の受信が許可されているか、ネットワークが端末どうしの通信を禁止していないかを確認してください。
 
 ## 今後の開発予定
 

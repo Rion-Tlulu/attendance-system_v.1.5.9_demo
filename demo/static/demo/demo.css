@@ -23,6 +23,11 @@
   left: 16px;
 }
 
+.demo-panel--top {
+  top: 16px;
+  bottom: auto;
+}
+
 .demo-panel__head {
   display: flex;
   flex-wrap: wrap;
@@ -191,6 +196,37 @@
   content: "";
   background: rgb(217 119 6 / 45%);
   border-radius: 50%;
+}
+
+/* スマートフォンでは画面の幅いっぱいの小さな表示にする。 */
+@media (max-width: 600px) {
+  .demo-panel {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 45vh;
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .demo-panel--top {
+    top: 8px;
+    bottom: auto;
+  }
+
+  .demo-panel__body {
+    min-height: 0;
+  }
+
+  .demo-panel__title {
+    margin-top: 6px;
+    font-size: 15px;
+  }
+
+  .demo-panel__text {
+    margin-bottom: 2px;
+  }
 }
 
 /* ページの下の端にある項目も、説明ガイドより上へスクロールできるようにする。 */
